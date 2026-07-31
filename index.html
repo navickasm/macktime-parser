@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>macktime parser - FL/RSU</title>
+    <style>
+      body {
+        background-color: #4a4e69;
+        color: white;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 40px 20px;
+        box-sizing: border-box;
+      }
+
+      h1 {
+        font-size: 4rem;
+        font-weight: bold;
+        font-style: italic;
+        margin-bottom: 5px;
+        margin-top: 0;
+      }
+
+      .subtitle {
+        font-size: 1.4rem;
+        font-weight: bold;
+        font-style: italic;
+        margin-top: 0;
+        margin-bottom: 40px;
+        opacity: 0.85;
+        letter-spacing: 1px;
+      }
+
+      /* Mode Selection Buttons */
+      .mode-container {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 40px;
+      }
+
+      .mode-btn {
+        background-color: transparent;
+        border: 2px solid white;
+        border-radius: 10px;
+        width: 220px;
+        height: 120px;
+        cursor: pointer;
+        color: white;
+        font-family: Arial, sans-serif;
+        transition: background-color 0.2s, color 0.2s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .mode-btn .mode-title {
+        font-size: 1.2rem;
+        font-weight: bold;
+        font-style: italic;
+      }
+
+      .mode-btn .mode-desc {
+        font-size: 0.85rem;
+        opacity: 0.8;
+      }
+
+      .mode-btn:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+
+      .mode-btn.selected {
+        background-color: white;
+        color: #4a4e69;
+        outline: none;
+      }
+
+      /* Upload Zones */
+      .upload-container {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 40px;
+      }
+
+      .drop-zone {
+        border: 2px dashed white;
+        border-radius: 10px;
+        width: 280px;
+        height: 140px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 0.2s, border-color 0.2s;
+        padding: 10px;
+        box-sizing: border-box;
+        text-align: center;
+      }
+
+      .drop-zone:hover,
+      .drop-zone.dragover {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+
+      .drop-zone.has-file {
+        border-style: solid;
+        background-color: rgba(255, 255, 255, 0.08);
+      }
+
+      .drop-zone .zone-label {
+        font-size: 1rem;
+        font-weight: bold;
+        font-style: italic;
+      }
+
+      .drop-zone .zone-hint {
+        font-size: 0.85rem;
+        opacity: 0.7;
+      }
+
+      .drop-zone .zone-filename {
+        font-size: 0.9rem;
+        font-weight: bold;
+        word-break: break-all;
+        display: none;
+      }
+
+      .drop-zone.has-file .zone-hint {
+        display: none;
+      }
+
+      .drop-zone.has-file .zone-filename {
+        display: block;
+      }
+
+      .drop-zone input[type="file"] {
+        display: none;
+      }
+
+      /* Process Button */
+      .process-btn {
+        background-color: #ffffff;
+        color: #000000;
+        border: none;
+        padding: 12px 40px;
+        font-family: Arial, sans-serif;
+        font-size: 1.2rem;
+        font-weight: bold;
+        font-style: italic;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: opacity 0.2s;
+        margin-bottom: 40px;
+      }
+
+      .process-btn:hover:not(:disabled) {
+        opacity: 0.9;
+      }
+
+      .process-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      /* Output Area */
+      .output-container {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .output-container.visible {
+        display: flex;
+      }
+
+      .output-label {
+        font-size: 1.1rem;
+        font-weight: bold;
+        font-style: italic;
+        margin: 0;
+      }
+
+      .output-files {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .output-notice {
+        font-size: 1rem;
+        font-weight: bold;
+        background-color: rgba(255, 255, 255, 0.12);
+        border: 2px solid white;
+        border-radius: 10px;
+        padding: 12px 20px;
+        margin: 0;
+        text-align: center;
+        display: none;
+      }
+
+      .output-notice.visible {
+        display: block;
+      }
+
+      .download-btn {
+        background-color: transparent;
+        border: 2px solid white;
+        border-radius: 10px;
+        color: white;
+        font-family: Arial, sans-serif;
+        font-size: 1rem;
+        font-weight: bold;
+        padding: 15px 25px;
+        cursor: pointer;
+        transition: background-color 0.2s, color 0.2s;
+      }
+
+      .download-btn:hover {
+        background-color: white;
+        color: #4a4e69;
+      }
+
+      /* Warning Modal */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.6);
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
+      }
+
+      .modal-overlay.visible {
+        display: flex;
+      }
+
+      .modal-box {
+        background-color: #4a4e69;
+        border: 2px solid white;
+        border-radius: 10px;
+        padding: 30px 40px;
+        max-width: 480px;
+        text-align: center;
+      }
+
+      .modal-box h2 {
+        font-size: 1.4rem;
+        font-weight: bold;
+        font-style: italic;
+        margin-top: 0;
+        margin-bottom: 15px;
+      }
+
+      .modal-box p {
+        font-size: 1rem;
+        margin-bottom: 25px;
+        line-height: 1.5;
+      }
+
+      .modal-buttons {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+      }
+
+      .modal-btn {
+        font-family: Arial, sans-serif;
+        font-size: 1rem;
+        font-weight: bold;
+        border-radius: 4px;
+        padding: 10px 25px;
+        cursor: pointer;
+        transition: opacity 0.2s, background-color 0.2s;
+      }
+
+      .modal-btn.proceed {
+        background-color: #ffffff;
+        color: #000000;
+        border: none;
+      }
+
+      .modal-btn.proceed:hover {
+        opacity: 0.9;
+      }
+
+      .modal-btn.cancel {
+        background-color: transparent;
+        color: white;
+        border: 2px solid white;
+      }
+
+      .modal-btn.cancel:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+    </style>
+
+</head>
+<body>
+
+<h1>macktime parser</h1>
+<p class="subtitle">FL / RSU</p>
+
+<div class="mode-container">
+    <button class="mode-btn selected" data-mode="split">
+        <span class="mode-title">RSU &rarr; FinishLynx</span>
+        <span class="mode-desc">1 file in &middot; 3 files out</span>
+    </button>
+    <button class="mode-btn" data-mode="merge">
+        <span class="mode-title">FinishLynx &rarr; RSU</span>
+        <span class="mode-desc">2 files in &middot; 1 file out</span>
+    </button>
+</div>
+
+<div class="upload-container">
+    <label class="drop-zone" id="zone-1">
+        <span class="zone-label" id="zone-1-label">RSU file</span>
+        <span class="zone-hint" id="zone-1-hint">drop csv here or click to browse</span>
+        <span class="zone-filename"></span>
+        <input type="file" accept=".csv" id="file-1">
+    </label>
+    <label class="drop-zone" id="zone-2" style="display: none;">
+        <span class="zone-label" id="zone-2-label">RSU file</span>
+        <span class="zone-hint" id="zone-2-hint">drop csv here or click to browse</span>
+        <span class="zone-filename"></span>
+        <input type="file" accept=".csv" id="file-2">
+    </label>
+</div>
+
+<button class="process-btn" id="process-btn" disabled>process</button>
+
+<div class="output-container" id="output-container">
+    <p class="output-label">results</p>
+    <p class="output-notice" id="output-notice">&#9888; When importing into RunSignup, select "Automatically Set Finishing Places"</p>
+    <div class="output-files" id="output-files"></div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+    <div class="modal-box">
+        <h2 id="modal-title">warning</h2>
+        <p id="modal-message"></p>
+        <div class="modal-buttons">
+            <button class="modal-btn cancel" id="modal-cancel">cancel</button>
+            <button class="modal-btn proceed" id="modal-proceed">proceed anyway</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===== State =====
+    let currentMode = 'split'; // 'split' = RSU -> FinishLynx (1 in, 3 out), 'merge' = FinishLynx -> RSU (2 in, 1 out)
+    const files = { 1: null, 2: null };
+
+    const zone1 = document.getElementById('zone-1');
+    const zone2 = document.getElementById('zone-2');
+    const processBtn = document.getElementById('process-btn');
+    const outputContainer = document.getElementById('output-container');
+    const outputFiles = document.getElementById('output-files');
+
+    // ===== Mode Selection =====
+    document.querySelectorAll('.mode-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('selected'));
+            button.classList.add('selected');
+            currentMode = button.dataset.mode;
+            resetFiles();
+            updateZones();
+        });
+    });
+
+    function updateZones() {
+        if (currentMode === 'split') {
+            document.getElementById('zone-1-label').textContent = 'RSU file';
+            document.getElementById('zone-1-hint').textContent = 'drop csv here or click to browse';
+            zone1.querySelector('input[type="file"]').setAttribute('accept', '.csv');
+            zone2.style.display = 'none';
+        } else {
+            document.getElementById('zone-1-label').textContent = 'FinishLynx .LIF file';
+            document.getElementById('zone-1-hint').textContent = 'drop lif here or click to browse';
+            zone1.querySelector('input[type="file"]').setAttribute('accept', '.lif');
+            zone2.style.display = 'flex';
+        }
+    }
+
+    function resetFiles() {
+        files[1] = null;
+        files[2] = null;
+        [zone1, zone2].forEach(zone => {
+            zone.classList.remove('has-file');
+            zone.querySelector('.zone-filename').textContent = '';
+            zone.querySelector('input[type="file"]').value = '';
+        });
+        outputContainer.classList.remove('visible');
+        outputFiles.innerHTML = '';
+        updateProcessButton();
+    }
+
+    function updateProcessButton() {
+        const ready = currentMode === 'split'
+            ? files[1] !== null
+            : files[1] !== null && files[2] !== null;
+        processBtn.disabled = !ready;
+    }
+
+    // ===== File Handling (click + drag & drop) =====
+    [[zone1, 1], [zone2, 2]].forEach(([zone, index]) => {
+        const input = zone.querySelector('input[type="file"]');
+
+        input.addEventListener('change', () => {
+            if (input.files.length > 0) setFile(zone, index, input.files[0]);
+        });
+
+        zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zone.classList.add('dragover');
+        });
+
+        zone.addEventListener('dragleave', () => {
+            zone.classList.remove('dragover');
+        });
+
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                const expectedExt = (currentMode === 'merge' && index === 1) ? '.lif' : '.csv';
+                if (!file.name.toLowerCase().endsWith(expectedExt)) {
+                    alert('Please upload a ' + expectedExt + ' file.');
+                    return;
+                }
+                setFile(zone, index, file);
+            }
+        });
+    });
+
+    function setFile(zone, index, file) {
+        files[index] = file;
+        zone.classList.add('has-file');
+        zone.querySelector('.zone-filename').textContent = file.name;
+        outputContainer.classList.remove('visible');
+        outputFiles.innerHTML = '';
+        updateProcessButton();
+    }
+
+    // ===== CSV Parsing =====
+
+    /**
+     * Parses raw CSV text into an array of row arrays.
+     * Handles quoted fields, embedded commas, escaped quotes (""), and CRLF/LF line endings.
+     * @param {string} text
+     * @returns {string[][]}
+     */
+    function parseCSV(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+        let i = 0;
+
+        while (i < text.length) {
+            const char = text[i];
+
+            if (inQuotes) {
+                if (char === '"') {
+                    if (text[i + 1] === '"') {
+                        field += '"';
+                        i += 2;
+                    } else {
+                        inQuotes = false;
+                        i++;
+                    }
+                } else {
+                    field += char;
+                    i++;
+                }
+            } else if (char === '"') {
+                inQuotes = true;
+                i++;
+            } else if (char === ',') {
+                row.push(field);
+                field = '';
+                i++;
+            } else if (char === '\r') {
+                i++; // skip, handled by \n
+            } else if (char === '\n') {
+                row.push(field);
+                rows.push(row);
+                row = [];
+                field = '';
+                i++;
+            } else {
+                field += char;
+                i++;
+            }
+        }
+
+        // Final field/row (file may not end with newline)
+        if (field !== '' || row.length > 0) {
+            row.push(field);
+            rows.push(row);
+        }
+
+        // Drop fully-empty trailing rows
+        return rows.filter(r => r.some(cell => cell.trim() !== ''));
+    }
+
+    /**
+     * Escapes a value for CSV output (quotes if it contains comma, quote, or newline).
+     * @param {string} value
+     * @returns {string}
+     */
+    function csvEscape(value) {
+        const str = String(value ?? '');
+        if (/[",\n\r]/.test(str)) {
+            return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+    }
+
+    // ===== Warning Modal =====
+    function showWarningModal(message) {
+        return new Promise((resolve) => {
+            const overlay = document.getElementById('modal-overlay');
+            const messageEl = document.getElementById('modal-message');
+            const proceedBtn = document.getElementById('modal-proceed');
+            const cancelBtn = document.getElementById('modal-cancel');
+
+            messageEl.textContent = message;
+            overlay.classList.add('visible');
+
+            function cleanup(result) {
+                overlay.classList.remove('visible');
+                proceedBtn.removeEventListener('click', onProceed);
+                cancelBtn.removeEventListener('click', onCancel);
+                resolve(result);
+            }
+            function onProceed() { cleanup(true); }
+            function onCancel() { cleanup(false); }
+
+            proceedBtn.addEventListener('click', onProceed);
+            cancelBtn.addEventListener('click', onCancel);
+        });
+    }
+
+    // ===== Processing =====
+
+    /**
+     * RSU -> FinishLynx: takes the contents of 1 RSU csv, returns 3 output files
+     * (lynx.evt, lynx.sch, lynx.ppl), or null if aborted.
+     * @param {string} csvText - raw text of the uploaded RSU csv
+     * @returns {Promise<Array<{name: string, content: string}>|null>}
+     */
+    async function processSplit(csvText) {
+        const rows = parseCSV(csvText);
+        if (rows.length < 2) {
+            alert('The uploaded file appears to be empty or has no competitor rows.');
+            return null;
+        }
+
+        // Header-based column lookup
+        const headers = rows[0].map(h => h.trim());
+        const col = {};
+        const required = ['Registration ID', 'First Name', 'Last Name', 'Bib', 'Gender', 'Event'];
+        for (const name of required) {
+            const idx = headers.indexOf(name);
+            if (idx === -1) {
+                alert('Missing required column: "' + name + '". Is this a valid RSU export?');
+                return null;
+            }
+            col[name] = idx;
+        }
+
+        const dataRows = rows.slice(1);
+
+        // Single-event check
+        const events = [...new Set(dataRows.map(r => (r[col['Event']] || '').trim()).filter(e => e !== ''))];
+        if (events.length > 1) {
+            const proceed = await showWarningModal(
+                'Multiple events were found in this file (' + events.join(', ') + '). ' +
+                'This tool is intended for single-event races only. ' +
+                'If you proceed, all competitors will be placed under the first event: "' + events[0] + '".'
+            );
+            if (!proceed) return null;
+        }
+        const eventName = events[0] || '';
+
+        // lynx.evt - event row + competitor rows
+        // Event row: event#, round#, heat#, event name, wind, wind unit, template, capture time, capture duration, distance
+        const evtLines = [
+            ['1', '1', '1', csvEscape(eventName), '', '', '', '', '', '5000'].join(',')
+        ];
+        // Competitor rows: blank, ID (bib), lane, last name, first name, affiliation
+        dataRows.forEach((r, i) => {
+            evtLines.push([
+                '',
+                csvEscape((r[col['Bib']] || '').trim()),
+                String(i + 1),
+                csvEscape((r[col['Last Name']] || '').trim()),
+                csvEscape((r[col['First Name']] || '').trim()),
+                ''
+            ].join(','));
+        });
+
+        // lynx.sch - single event schedule
+        const schContent = '1,1,1\n';
+
+        // lynx.ppl - ID, Last, First, Affiliation, License, User1, User2 (Gender), User3 (Registration ID)
+        const pplLines = dataRows.map(r => [
+            csvEscape((r[col['Bib']] || '').trim()),
+            csvEscape((r[col['Last Name']] || '').trim()),
+            csvEscape((r[col['First Name']] || '').trim()),
+            '',
+            '',
+            '',
+            csvEscape((r[col['Gender']] || '').trim()),
+            csvEscape((r[col['Registration ID']] || '').trim())
+        ].join(','));
+
+        return [
+            { name: 'lynx.evt', content: evtLines.join('\n') + '\n' },
+            { name: 'lynx.sch', content: schContent },
+            { name: 'lynx.ppl', content: pplLines.join('\n') + '\n' },
+        ];
+    }
+
+    /**
+     * FinishLynx -> RSU: combines a FinishLynx .LIF results file with the original
+     * RSU csv to produce an RSU Results csv, or null if aborted.
+     * @param {string} lifText - raw text of the uploaded .LIF file
+     * @param {string} rsuText - raw text of the uploaded RSU csv
+     * @returns {Promise<Array<{name: string, content: string}>|null>}
+     */
+    async function processMerge(lifText, rsuText) {
+        // --- Parse LIF ---
+        // LIF columns (by position): 0 Place, 1 ID (bib), 2 Lane, 3 Last Name,
+        // 4 First Name, 5 Affiliation, 6 Time, 7 License, 8 Delta time,
+        // 9 ReacTime, 10 Splits, 11 Time trial start time, 12 User 1,
+        // 13 User 2 (Gender), 14 User 3 (Reg ID), 15 Delta time 2,
+        // 16 Delta time 3, 17 Speed, 18 Pace
+        const lifRows = parseCSV(lifText);
+        if (lifRows.length < 2) {
+            alert('The uploaded .LIF file appears to have no participant results.');
+            return null;
+        }
+        const lifResults = lifRows.slice(1); // first row is event info
+
+        // --- Parse RSU csv (header-based) ---
+        const rsuRows = parseCSV(rsuText);
+        if (rsuRows.length < 2) {
+            alert('The uploaded RSU file appears to be empty or has no competitor rows.');
+            return null;
+        }
+        const headers = rsuRows[0].map(h => h.trim());
+        const col = {};
+        const required = ['Registration ID', 'First Name', 'Last Name', 'Bib', 'Gender'];
+        for (const name of required) {
+            const idx = headers.indexOf(name);
+            if (idx === -1) {
+                alert('Missing required column: "' + name + '". Is this a valid RSU export?');
+                return null;
+            }
+            col[name] = idx;
+        }
+
+        // Build lookups: Reg ID -> row, Bib -> row
+        const byRegId = new Map();
+        const byBib = new Map();
+        for (const r of rsuRows.slice(1)) {
+            const regId = (r[col['Registration ID']] || '').trim();
+            const bib = (r[col['Bib']] || '').trim();
+            if (regId) byRegId.set(regId, r);
+            if (bib) byBib.set(bib, r);
+        }
+
+        // --- Sort LIF rows by place (finishing order isn't guaranteed) ---
+        // Non-numeric / missing places (DNF, DQ, etc.) go to the end, original order kept.
+        const sorted = lifResults
+            .map((r, i) => ({ r, i, place: parseInt((r[0] || '').trim(), 10) }))
+            .sort((a, b) => {
+                const aValid = !isNaN(a.place);
+                const bValid = !isNaN(b.place);
+                if (aValid && bValid) return a.place - b.place;
+                if (aValid) return -1;
+                if (bValid) return 1;
+                return a.i - b.i;
+            })
+            .map(entry => entry.r);
+
+        // --- Build output rows ---
+        const outLines = [
+            ['REGISTRATION ID', 'BIB', 'FIRST NAME', 'LAST NAME', 'FULL NAME', 'GENDER', 'CLOCK TIME'].join(',')
+        ];
+        const unmatched = [];
+
+        for (const r of sorted) {
+            const bib = (r[1] || '').trim();
+            const lastName = (r[3] || '').trim();
+            const firstName = (r[4] || '').trim();
+            const time = (r[6] || '').trim();
+            const lifGender = (r[13] || '').trim();
+            const lifRegId = (r[14] || '').trim();
+
+            // Match to RSU row: Reg ID first, fall back to bib
+            const rsuRow = byRegId.get(lifRegId) || byBib.get(bib) || null;
+
+            const regId = lifRegId || (rsuRow ? (rsuRow[col['Registration ID']] || '').trim() : '');
+            const gender = (rsuRow ? (rsuRow[col['Gender']] || '').trim() : '') || lifGender;
+
+            if (!rsuRow) {
+                unmatched.push(bib || (firstName + ' ' + lastName).trim() || '(unknown)');
+            }
+
+            outLines.push([
+                csvEscape(regId),
+                csvEscape(bib),
+                csvEscape(firstName),
+                csvEscape(lastName),
+                csvEscape((firstName + ' ' + lastName).trim()),
+                csvEscape(gender),
+                csvEscape(time)
+            ].join(','));
+        }
+
+        if (unmatched.length > 0) {
+            const proceed = await showWarningModal(
+                'Some finishers in the .LIF file could not be matched to the RSU file: ' +
+                unmatched.join(', ') + '. They will be included with whatever data the .LIF provides.'
+            );
+            if (!proceed) return null;
+        }
+
+        return [
+            { name: 'rsu-results.csv', content: outLines.join('\n') + '\n' },
+        ];
+    }
+
+    processBtn.addEventListener('click', async () => {
+        let results;
+        if (currentMode === 'split') {
+            const text = await files[1].text();
+            results = await processSplit(text);
+        } else {
+            const [textA, textB] = await Promise.all([files[1].text(), files[2].text()]);
+            results = await processMerge(textA, textB);
+        }
+        if (results) showResults(results);
+    });
+
+    // ===== Download =====
+    function showResults(results) {
+        outputFiles.innerHTML = '';
+        document.getElementById('output-notice').classList.toggle('visible', currentMode === 'merge');
+        results.forEach(result => {
+            const btn = document.createElement('button');
+            btn.className = 'download-btn';
+            btn.textContent = '\u2913 ' + result.name;
+            btn.addEventListener('click', () => downloadFile(result.name, result.content));
+            outputFiles.appendChild(btn);
+        });
+        outputContainer.classList.add('visible');
+    }
+
+    function downloadFile(name, content) {
+        const blob = new Blob([content], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    // Init
+    updateZones();
+</script>
+
+</body>
+</html>
